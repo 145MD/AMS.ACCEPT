@@ -72,10 +72,13 @@ MOCK_STUDENTS = [
     {
         "row_index": 2,
         "Timestamp": "2026-08-01 10:15:00",
-        "Name": "Alex Johnson",
-        "Email": "alex.j@example.com",
-        "Phone": "+1 555-0192",
-        "Course": "Web Development Bootcamp",
+        "Name": "Kasun Rajashinghe",
+        "Email": "kasun@example.com",
+        "Phone": "0743224118",
+        "Course": "Grade 6 | Maths",
+        "SMS_Opted": True,
+        "SMS_Text": "අවශ්‍යයි",
+        "Payable_Amount": 400,
         "Payment Status": "Unpaid",
         "Paid Amount": "0",
         "Payment Date": "",
@@ -121,13 +124,14 @@ def list_students():
         students = []
 
         for idx, record in enumerate(records, start=2): # Row 1 is header
-            # Smart field resolution for bilingual / Google Form headers
             first_name = ""
             last_name = ""
             full_name = ""
             email = ""
             phone = ""
             course = ""
+            sms_text = ""
+            sms_opted = False
 
             for key, val in record.items():
                 k_lower = str(key).lower()
@@ -153,6 +157,18 @@ def list_students():
                     else:
                         course = val_str
 
+                if "sms" in k_lower or "දැනුම්දීම්" in k_lower:
+                    sms_text = val_str
+
+            # Determine SMS status (Default True if contains 'අවශ්‍ය' or 'yes' or '1' or 'true' or not explicitly 'නැත' / 'no')
+            if sms_text:
+                if any(x in sms_text.lower() for x in ["නැත", "no", "false", "0"]):
+                    sms_opted = False
+                else:
+                    sms_opted = True
+            else:
+                sms_opted = False
+
             # Construct clean name
             if first_name or last_name:
                 name = f"{first_name} {last_name}".strip()
@@ -161,6 +177,11 @@ def list_students():
             else:
                 name = f"Student #{idx}"
 
+            # Calculate Fee Breakdown: ID Card = 150, SMS = 250
+            id_card_charge = 150
+            sms_charge = 250 if sms_opted else 0
+            payable_amount = id_card_charge + sms_charge
+
             student = {
                 "row_index": idx,
                 "Name": name,
@@ -168,6 +189,11 @@ def list_students():
                 "Phone": phone,
                 "Course": course or "Standard Course",
                 "Timestamp": str(record.get("Timestamp", "")),
+                "SMS_Opted": sms_opted,
+                "SMS_Text": sms_text or ("අවශ්‍යයි" if sms_opted else "නැත"),
+                "ID_Card_Charge": id_card_charge,
+                "SMS_Charge": sms_charge,
+                "Payable_Amount": payable_amount,
                 "Payment Status": str(record.get("Payment Status", "Unpaid") or "Unpaid"),
                 "Paid Amount": str(record.get("Paid Amount", "0")),
                 "Payment Date": str(record.get("Payment Date", "")),
@@ -192,6 +218,7 @@ def update_payment():
     amount = data.get("amount", "0")
     method = data.get("method", "Cash")
     notes = data.get("notes", "")
+    sms_opted = data.get("sms_opted", True)
 
     if not row_index:
         return jsonify({"success": False, "error": "Missing row_index"}), 400
@@ -204,14 +231,27 @@ def update_payment():
 
     try:
         headers = worksheet.row_values(1)
-        
+        row_num = int(row_index)
+
+        # Standard Columns
         col_status = headers.index("Payment Status") + 1 if "Payment Status" in headers else None
         col_amount = headers.index("Paid Amount") + 1 if "Paid Amount" in headers else None
         col_date = headers.index("Payment Date") + 1 if "Payment Date" in headers else None
         col_method = headers.index("Payment Method") + 1 if "Payment Method" in headers else None
         col_notes = headers.index("Notes") + 1 if "Notes" in headers else None
 
-        row_num = int(row_index)
+        # SMS Column
+        col_sms = None
+        for i, h in enumerate(headers, start=1):
+            h_lower = str(h).lower()
+            if "sms" in h_lower or "දැනුම්දීම්" in h_lower:
+                col_sms = i
+                break
+
+        # Update SMS status column if found
+        sms_value_to_write = "අවශ්‍යයි" if sms_opted else "නැත"
+        if col_sms:
+            worksheet.update_cell(row_num, col_sms, sms_value_to_write)
 
         if col_status:
             worksheet.update_cell(row_num, col_status, status)
@@ -227,9 +267,10 @@ def update_payment():
         return jsonify({
             "success": True,
             "demo_mode": False,
-            "message": f"Payment successfully updated in Google Sheet for row {row_num}!",
+            "message": f"Payment & SMS preference successfully updated in Google Sheet for row {row_num}!",
             "updated": {
                 "row_index": row_num,
+                "SMS_Opted": sms_opted,
                 "Payment Status": status,
                 "Paid Amount": str(amount),
                 "Payment Date": payment_date,
@@ -242,5 +283,5 @@ def update_payment():
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    print(f"[INFO] Student Payment Hub running on http://127.0.0.1:{port}")
+    print(f"[INFO] ClassPass Payment Hub running on http://127.0.0.1:{port}")
     app.run(host="0.0.0.0", port=port, debug=True)

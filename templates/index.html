@@ -174,6 +174,34 @@
                 <form id="paymentForm" onsubmit="return false;">
                     <input type="hidden" id="formRowIndex">
 
+                    <!-- SMS Option Toggle -->
+                    <div class="sms-toggle-card">
+                        <label class="sms-checkbox-label">
+                            <input type="checkbox" id="formSmsOpted" checked>
+                            <span class="custom-checkbox"></span>
+                            <div class="sms-label-text">
+                                <strong>SMS Notification Service (+LKR 250)</strong>
+                                <p>Untick if student chooses NOT to receive SMS alerts.</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- Auto Fee Breakdown -->
+                    <div class="fee-breakdown-box">
+                        <div class="fee-row">
+                            <span>ID Card Fee:</span>
+                            <span>LKR 150</span>
+                        </div>
+                        <div class="fee-row" id="feeRowSms">
+                            <span>SMS Notifications:</span>
+                            <span id="feeSmsAmount">LKR 250</span>
+                        </div>
+                        <div class="fee-row fee-total">
+                            <span>Total Amount Payable:</span>
+                            <strong id="feeTotalDisplay">LKR 400</strong>
+                        </div>
+                    </div>
+
                     <div class="form-row">
                         <div class="form-group">
                             <label for="formPaymentStatus">Payment Status</label>
@@ -185,7 +213,7 @@
                         </div>
                         <div class="form-group">
                             <label for="formAmount">Amount Paid (LKR)</label>
-                            <input type="number" id="formAmount" placeholder="e.g. 2500" min="0" step="any" required>
+                            <input type="number" id="formAmount" placeholder="400" min="0" step="any" required>
                         </div>
                     </div>
 
@@ -230,11 +258,12 @@
                 </svg>
             </div>
             <h3>Confirm Google Sheet Update</h3>
-            <p id="confirmText">Are you sure you want to mark this student as PAID in the Google Sheet?</p>
+            <p id="confirmText">Are you sure you want to update this student in the Google Sheet?</p>
 
             <div class="confirm-summary">
                 <div class="summary-item"><span>Student:</span> <strong id="confirmStudentName">-</strong></div>
-                <div class="summary-item"><span>Amount:</span> <strong id="confirmAmount">-</strong></div>
+                <div class="summary-item"><span>SMS Notifications:</span> <strong id="confirmSmsStatus">-</strong></div>
+                <div class="summary-item"><span>Total Amount:</span> <strong id="confirmAmount">-</strong></div>
                 <div class="summary-item"><span>Status:</span> <strong id="confirmStatus">-</strong></div>
             </div>
 

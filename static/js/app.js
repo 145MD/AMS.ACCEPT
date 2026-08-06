@@ -26,12 +26,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const studentsGrid = document.getElementById('studentsGrid');
     const emptyState = document.getElementById('emptyState');
 
-    // Modals
+    // Modals & Form
     const paymentModal = document.getElementById('paymentModal');
     const btnCloseModal = document.getElementById('btnCloseModal');
     const btnCancelModal = document.getElementById('btnCancelModal');
     const btnSubmitPayment = document.getElementById('btnSubmitPayment');
-    const paymentForm = document.getElementById('paymentForm');
+    
+    const formSmsOpted = document.getElementById('formSmsOpted');
+    const feeSmsAmount = document.getElementById('feeSmsAmount');
+    const feeTotalDisplay = document.getElementById('feeTotalDisplay');
+    const formAmount = document.getElementById('formAmount');
 
     const confirmModal = document.getElementById('confirmModal');
     const btnCancelConfirm = document.getElementById('btnCancelConfirm');
@@ -69,6 +73,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // SMS Checkbox Toggle Listener -> Dynamic Price Recalculation
+    formSmsOpted.addEventListener('change', () => {
+        recalculatePayableFee();
+    });
+
     // Modal Close Listeners
     btnCloseModal.addEventListener('click', () => hideModal(paymentModal));
     btnCancelModal.addEventListener('click', () => hideModal(paymentModal));
@@ -76,15 +85,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Submit Payment Form -> Triggers Confirmation Modal
     btnSubmitPayment.addEventListener('click', () => {
-        const amount = document.getElementById('formAmount').value;
+        const amount = formAmount.value;
         const status = document.getElementById('formPaymentStatus').value;
         const method = document.getElementById('formMethod').value;
         const notes = document.getElementById('formNotes').value;
+        const isSmsOpted = formSmsOpted.checked;
 
         if (!selectedStudent) return;
 
         pendingPaymentData = {
             row_index: selectedStudent.row_index,
+            sms_opted: isSmsOpted,
             status: status,
             amount: amount || '0',
             method: method,
@@ -93,6 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Populate Confirmation Modal
         document.getElementById('confirmStudentName').textContent = selectedStudent.Name;
+        document.getElementById('confirmSmsStatus').textContent = isSmsOpted ? 'Yes (අවශ්‍යයි - LKR 250)' : 'No (නැත - Unticked)';
         document.getElementById('confirmAmount').textContent = `LKR ${pendingPaymentData.amount} (${pendingPaymentData.method})`;
         document.getElementById('confirmStatus').textContent = pendingPaymentData.status;
 
@@ -117,7 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await res.json();
 
             if (data.success) {
-                showToast(data.message || 'Payment status updated in Google Sheet!');
+                showToast(data.message || 'Payment & SMS preference updated in Google Sheet!');
                 hideModal(confirmModal);
                 fetchStudents(); // Refresh sheet list
             } else {
@@ -249,6 +261,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (status.toLowerCase() === 'partial') badgeClass = 'badge-partial';
 
         const initials = getInitials(student.Name);
+        const smsBadge = student.SMS_Opted ? 
+            `<span class="tag tag-row" style="color:#10b981; border: 1px solid rgba(16,185,129,0.3)">📱 SMS: Yes (LKR 250)</span>` : 
+            `<span class="tag" style="color:#94a3b8">📱 SMS: No</span>`;
 
         card.innerHTML = `
             <div class="student-card-header">
@@ -263,6 +278,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="student-card-body">
                 <div class="info-item"><span>Phone:</span> <strong>${escapeHtml(student.Phone || 'N/A')}</strong></div>
                 <div class="info-item"><span>Course:</span> <strong>${escapeHtml(student.Course || 'General')}</strong></div>
+                <div class="info-item"><span>SMS Preference:</span> <strong>${student.SMS_Opted ? 'Yes (අවශ්‍යයි)' : 'No (නැත)'}</strong></div>
+                <div class="info-item"><span>Total Payable:</span> <strong style="color:#10b981">LKR ${student.Payable_Amount}</strong></div>
                 <div class="info-item"><span>Amount Paid:</span> <strong>LKR ${escapeHtml(student['Paid Amount'] || '0')}</strong></div>
                 ${student['Payment Method'] ? `<div class="info-item"><span>Method:</span> <strong>${escapeHtml(student['Payment Method'])}</strong></div>` : ''}
                 ${student['Payment Date'] ? `<div class="info-item"><span>Paid On:</span> <strong>${escapeHtml(student['Payment Date'])}</strong></div>` : ''}
@@ -295,12 +312,28 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('modalStudentCourse').textContent = student.Course || 'Standard Course';
         document.getElementById('modalStudentRowIndex').textContent = `Sheet Row #${student.row_index}`;
 
+        // Set SMS Checkbox state from student record
+        formSmsOpted.checked = Boolean(student.SMS_Opted);
+
+        // Recalculate price breakdown
+        recalculatePayableFee();
+
         document.getElementById('formPaymentStatus').value = 'Paid';
-        document.getElementById('formAmount').value = student['Paid Amount'] && student['Paid Amount'] !== '0' ? student['Paid Amount'] : '1500';
         document.getElementById('formMethod').value = student['Payment Method'] || 'Cash';
         document.getElementById('formNotes').value = student['Notes'] || '';
 
         showModal(paymentModal);
+    }
+
+    function recalculatePayableFee() {
+        const isSms = formSmsOpted.checked;
+        const idCardFee = 150;
+        const smsFee = isSms ? 250 : 0;
+        const total = idCardFee + smsFee;
+
+        feeSmsAmount.textContent = isSms ? 'LKR 250' : 'LKR 0 (Unticked)';
+        feeTotalDisplay.textContent = `LKR ${total}`;
+        formAmount.value = total;
     }
 
     function showModal(modal) {
